@@ -1,0 +1,10 @@
+{
+  "description": "Pantau saham, reksa dana, kripto, emas, dan aset lainnya dalam satu portofolio real-time, dengan ringkasan nilai, kinerja, alokasi, dan alert.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
