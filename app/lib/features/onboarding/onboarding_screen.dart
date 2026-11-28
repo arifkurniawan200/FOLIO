@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/l10n/folio_strings.dart';
 import '../../core/theme/folio_theme.dart';
 import '../../data/services/app_lock_service.dart';
 import '../state/folio_state.dart';
@@ -17,40 +18,10 @@ class _ZeroLoginOnboardingScreenState
   int _step = 0;
   String _selectedGoal = 'long';
 
-  static const _slides = [
-    (
-      badge: 'Tanpa Login',
-      title: 'Semua asetmu dalam satu layar ringkas',
-      desc:
-          'Langsung pakai tanpa buat akun. Data tersimpan aman di perangkatmu sendiri (Local-First).',
-      icon: Icons.layers_rounded,
-    ),
-    (
-      badge: 'Real-Time',
-      title: 'Nilai total & untung/rugi bergerak live',
-      desc:
-          'Pantau saham IDX, saham US, kripto, emas, hingga aset kustom dengan kurs IDR/USD otomatis.',
-      icon: Icons.trending_up_rounded,
-    ),
-    (
-      badge: 'Stop-Loss & Take-Profit',
-      title: 'Notifikasi cerdas saat target tersentuh',
-      desc:
-          'Atur Trigger harga, Stop-Loss, Take-Profit, dan Trailing Stop agar tidak ketinggalan momentum.',
-      icon: Icons.notifications_active_rounded,
-    ),
-  ];
-
-  static const _goals = [
-    ('long', 'Jangka Panjang', 'Bangun kekayaan bertahap'),
-    ('trade', 'Trading Aktif', 'Pantau momentum, SL & TP'),
-    ('retire', 'Dana Pensiun', 'Stabil & terukur'),
-    ('passive', 'Pendapatan Pasif', 'Dividen & kupon rutin'),
-  ];
-
   @override
   Widget build(BuildContext context) {
-    final isGoalStep = _step >= _slides.length;
+    final slideCount = ref.watch(folioProvider).l10n.onboardingSlides.length;
+    final isGoalStep = _step >= slideCount;
 
     return Scaffold(
       body: SafeArea(
@@ -63,7 +34,16 @@ class _ZeroLoginOnboardingScreenState
   }
 
   Widget _buildSlideStep() {
-    final slide = _slides[_step];
+    final state = ref.watch(folioProvider);
+    final l10n = state.l10n;
+    final slides = l10n.onboardingSlides;
+    final slide = slides[_step];
+    const icons = [
+      Icons.layers_rounded,
+      Icons.trending_up_rounded,
+      Icons.notifications_active_rounded,
+    ];
+
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -96,9 +76,24 @@ class _ZeroLoginOnboardingScreenState
                 ),
               ],
             ),
-            TextButton(
-              onPressed: () => setState(() => _step = _slides.length),
-              child: const Text('Lewati'),
+            Row(
+              children: [
+                TextButton(
+                  onPressed: () => ref.read(folioProvider.notifier).setLanguage(
+                        state.language == AppLanguage.id
+                            ? AppLanguage.en
+                            : AppLanguage.id,
+                      ),
+                  child: Text(
+                    state.language == AppLanguage.id ? 'EN' : 'ID',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _step = slides.length),
+                  child: Text(l10n.skip),
+                ),
+              ],
             ),
           ],
         ),
@@ -111,7 +106,7 @@ class _ZeroLoginOnboardingScreenState
                 color: FolioColors.primary.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(28),
               ),
-              child: Icon(slide.icon, size: 46, color: FolioColors.primary),
+              child: Icon(icons[_step], size: 46, color: FolioColors.primary),
             ),
             const SizedBox(height: 20),
             Container(
@@ -153,7 +148,7 @@ class _ZeroLoginOnboardingScreenState
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(_slides.length, (i) {
+              children: List.generate(slides.length, (i) {
                 final active = _step == i;
                 return AnimatedContainer(
                   duration: const Duration(milliseconds: 220),
@@ -182,9 +177,7 @@ class _ZeroLoginOnboardingScreenState
                 ),
                 onPressed: () => setState(() => _step++),
                 child: Text(
-                  _step == _slides.length - 1
-                      ? 'Pilih Fokus Investasi'
-                      : 'Lanjut',
+                  _step == slides.length - 1 ? l10n.pickGoalCta : l10n.next,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -196,6 +189,7 @@ class _ZeroLoginOnboardingScreenState
   }
 
   Widget _buildGoalStep() {
+    final l10n = ref.watch(folioProvider).l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -203,9 +197,9 @@ class _ZeroLoginOnboardingScreenState
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Langkah Terakhir • Tanpa Akun',
-              style: TextStyle(
+            Text(
+              l10n.goalStepTag,
+              style: const TextStyle(
                 color: FolioColors.primary,
                 fontWeight: FontWeight.w700,
                 fontSize: 12,
@@ -213,26 +207,26 @@ class _ZeroLoginOnboardingScreenState
             ),
             const SizedBox(height: 8),
             Text(
-              'Apa fokus investasimu saat ini?',
+              l10n.goalTitle,
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                     fontSize: 23,
                   ),
             ),
             const SizedBox(height: 6),
             Text(
-              'Data portofolio hanya disimpan lokal di perangkat ini.',
+              l10n.goalSubtitle,
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
         ),
         Column(
-          children: _goals.map((g) {
-            final active = _selectedGoal == g.$1;
+          children: l10n.goals.map((g) {
+            final active = _selectedGoal == g.id;
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: InkWell(
                 borderRadius: BorderRadius.circular(16),
-                onTap: () => setState(() => _selectedGoal = g.$1),
+                onTap: () => setState(() => _selectedGoal = g.id),
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -254,7 +248,7 @@ class _ZeroLoginOnboardingScreenState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            g.$2,
+                            g.title,
                             style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 14,
@@ -262,7 +256,7 @@ class _ZeroLoginOnboardingScreenState
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            g.$3,
+                            g.sub,
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
@@ -294,9 +288,9 @@ class _ZeroLoginOnboardingScreenState
             ),
             onPressed: () =>
                 ref.read(folioProvider.notifier).completeOnboarding(),
-            child: const Text(
-              'Mulai Gunakan FOLIO',
-              style: TextStyle(fontWeight: FontWeight.w700),
+            child: Text(
+              l10n.startFolio,
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ),

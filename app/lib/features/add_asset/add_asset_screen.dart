@@ -94,15 +94,17 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final portfolios = ref.watch(folioProvider).portfolios;
+    final state = ref.watch(folioProvider);
+    final portfolios = state.portfolios;
+    final l10n = state.l10n;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
-        Text('Tambah Aset', style: Theme.of(context).textTheme.titleLarge),
+        Text(l10n.addAssetTitle, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 4),
         Text(
-          'Pilih aset populer atau masukkan aset kustom secara lokal',
+          l10n.addAssetSub,
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 12),

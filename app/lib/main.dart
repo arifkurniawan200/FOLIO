@@ -49,18 +49,19 @@ class FolioApp extends ConsumerWidget {
   }
 }
 
-class FolioMainShell extends StatefulWidget {
+class FolioMainShell extends ConsumerStatefulWidget {
   const FolioMainShell({super.key});
 
   @override
-  State<FolioMainShell> createState() => _FolioMainShellState();
+  ConsumerState<FolioMainShell> createState() => _FolioMainShellState();
 }
 
-class _FolioMainShellState extends State<FolioMainShell> {
+class _FolioMainShellState extends ConsumerState<FolioMainShell> {
   int _tabIndex = 0;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = ref.watch(folioProvider).l10n;
     final screens = [
       HomeScreen(
         onOpenNotifications: () => Navigator.of(context).push(
@@ -81,31 +82,31 @@ class _FolioMainShellState extends State<FolioMainShell> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tabIndex,
         onDestinationSelected: (i) => setState(() => _tabIndex = i),
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Home',
+            icon: const Icon(Icons.home_outlined),
+            selectedIcon: const Icon(Icons.home_rounded),
+            label: l10n.navHome,
           ),
           NavigationDestination(
-            icon: Icon(Icons.bookmark_border_rounded),
-            selectedIcon: Icon(Icons.bookmark_rounded),
-            label: 'Watchlist',
+            icon: const Icon(Icons.bookmark_border_rounded),
+            selectedIcon: const Icon(Icons.bookmark_rounded),
+            label: l10n.navWatchlist,
           ),
           NavigationDestination(
-            icon: Icon(Icons.add_circle_outline_rounded),
-            selectedIcon: Icon(Icons.add_circle_rounded),
-            label: 'Tambah',
+            icon: const Icon(Icons.add_circle_outline_rounded),
+            selectedIcon: const Icon(Icons.add_circle_rounded),
+            label: l10n.navAdd,
           ),
           NavigationDestination(
-            icon: Icon(Icons.notifications_none_rounded),
-            selectedIcon: Icon(Icons.notifications_active_rounded),
-            label: 'Alert',
+            icon: const Icon(Icons.notifications_none_rounded),
+            selectedIcon: const Icon(Icons.notifications_active_rounded),
+            label: l10n.navAlerts,
           ),
           NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings_rounded),
-            label: 'Pengaturan',
+            icon: const Icon(Icons.settings_outlined),
+            selectedIcon: const Icon(Icons.settings_rounded),
+            label: l10n.navSettings,
           ),
         ],
       ),

@@ -21,7 +21,7 @@ class WatchlistScreen extends ConsumerWidget {
         Text('Watchlist', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 4),
         Text(
-          'Pantau aset incaran secara live sebelum membeli',
+          state.l10n.watchlistSub,
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 14),
@@ -117,10 +117,10 @@ class AlertsScreen extends ConsumerWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Alert, SL & TP',
+                Text(state.l10n.alertsTitle,
                     style: Theme.of(context).textTheme.titleLarge),
                 Text(
-                  'Notifikasi otomatis saat target tersentuh',
+                  state.l10n.alertsSub,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
@@ -130,20 +130,20 @@ class AlertsScreen extends ConsumerWidget {
                   FilledButton.styleFrom(backgroundColor: FolioColors.primary),
               onPressed: () => _showCreateRuleDialog(context, ref),
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Rule Baru'),
+              label: Text(state.l10n.newRule),
             ),
           ],
         ),
         const SizedBox(height: 12),
         Card(
           child: SwitchListTile(
-            title: const Text(
-              'Quiet Hours (22:00 – 06:00)',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+            title: Text(
+              state.l10n.quietHoursTitle,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
             ),
-            subtitle: const Text(
-              'Tunda alert biasa di malam hari (Stop-Loss tetap masuk)',
-              style: TextStyle(fontSize: 11.5),
+            subtitle: Text(
+              state.l10n.quietHoursSub,
+              style: const TextStyle(fontSize: 11.5),
             ),
             value: state.quietHoursEnabled,
             onChanged: (_) => notifier.toggleQuietHours(),

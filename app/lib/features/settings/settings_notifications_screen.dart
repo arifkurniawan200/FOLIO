@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../core/l10n/folio_strings.dart';
 import '../../core/theme/folio_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/folio_charts.dart';
@@ -224,28 +225,62 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(folioProvider);
     final notifier = ref.read(folioProvider.notifier);
+    final l10n = state.l10n;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
-        Text('Pengaturan', style: Theme.of(context).textTheme.titleLarge),
+        Text(l10n.settingsTitle, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 4),
         Text(
-          'Mode Local-First (Tanpa Login) • Data tersimpan di perangkat',
+          l10n.settingsSub,
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 16),
         Card(
           child: Column(
             children: [
-              SwitchListTile(
-                title: const Text('Mode Gelap (Dark Mode)'),
-                value: state.darkMode,
-                onChanged: (_) => notifier.toggleDarkMode(),
+              ListTile(
+                title: Text(l10n.languageLabel),
+                trailing: SegmentedButton<AppLanguage>(
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(value: AppLanguage.id, label: Text('ID')),
+                    ButtonSegment(value: AppLanguage.en, label: Text('EN')),
+                  ],
+                  selected: {state.language},
+                  onSelectionChanged: (sel) => notifier.setLanguage(sel.first),
+                ),
               ),
               const Divider(height: 1),
               ListTile(
-                title: const Text('Mata Uang Utama'),
+                title: Text(l10n.themeModeLabel),
+                trailing: SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(
+                      value: false,
+                      label: Text(l10n.lightMode, style: const TextStyle(fontSize: 11.5)),
+                    ),
+                    ButtonSegment(
+                      value: true,
+                      label: Text(l10n.darkMode, style: const TextStyle(fontSize: 11.5)),
+                    ),
+                  ],
+                  selected: {state.darkMode},
+                  onSelectionChanged: (sel) => notifier.setDarkMode(sel.first),
+                ),
+              ),
+              const Divider(height: 1),
+              SwitchListTile(
+                title: Text(l10n.liteModeTitle),
+                subtitle: Text(l10n.liteModeSub),
+                value: state.liteMode,
+                onChanged: (_) => notifier.toggleLiteMode(),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                title: Text(l10n.primaryCurrency),
                 trailing: Text(
                   state.currency.name.toUpperCase(),
                   style: const TextStyle(
@@ -255,8 +290,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const Divider(height: 1),
               SwitchListTile(
-                title: const Text('Kunci Aplikasi Biometrik'),
-                subtitle: const Text('Opsional untuk privasi lokal'),
+                title: Text(l10n.biometricLockTitle),
+                subtitle: Text(l10n.biometricLockSub),
                 value: _bioEnabled,
                 onChanged: (v) async {
                   await AppLockService.instance.setBiometricEnabled(v);
@@ -273,22 +308,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ListTile(
                 leading: const Icon(Icons.upload_file_rounded,
                     color: FolioColors.primary),
-                title: const Text('Export Backup (.folio.json)'),
-                subtitle: const Text('Simpan cadangan portofolio ke Drive/lokal'),
+                title: Text(l10n.exportBackupTitle),
+                subtitle: Text(l10n.exportBackupSub),
                 onTap: _exportJson,
               ),
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.restore_rounded,
                     color: FolioColors.positive),
-                title: const Text('Restore Backup (.folio.json)'),
+                title: Text(l10n.restoreBackupTitle),
                 onTap: _importJson,
               ),
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.table_chart_outlined,
                     color: FolioColors.warning),
-                title: const Text('Impor Portofolio dari CSV'),
+                title: Text(l10n.importCsvTitle),
                 onTap: _importCsv,
               ),
             ],

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
+import '../../core/l10n/folio_strings.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/db/folio_database.dart';
 import '../../data/models/folio_models.dart';
@@ -18,6 +19,8 @@ class FolioAppState {
     this.onboardingDone = false,
     this.isLocked = false,
     this.darkMode = false,
+    this.liteMode = false,
+    this.language = AppLanguage.id,
     this.currency = CurrencyCode.idr,
     this.hideBalance = false,
     this.quietHoursEnabled = true,
@@ -35,6 +38,8 @@ class FolioAppState {
   final bool onboardingDone;
   final bool isLocked;
   final bool darkMode;
+  final bool liteMode;
+  final AppLanguage language;
   final CurrencyCode currency;
   final bool hideBalance;
   final bool quietHoursEnabled;
@@ -46,6 +51,8 @@ class FolioAppState {
   final List<AlertRule> alertRules;
   final List<WatchlistItem> watchlist;
   final List<ActivityNotification> notifications;
+
+  FolioStrings get l10n => FolioStrings(language);
 
   List<Asset> get filteredAssets => activePortfolioId == 'all'
       ? assets
@@ -59,6 +66,8 @@ class FolioAppState {
     bool? onboardingDone,
     bool? isLocked,
     bool? darkMode,
+    bool? liteMode,
+    AppLanguage? language,
     CurrencyCode? currency,
     bool? hideBalance,
     bool? quietHoursEnabled,
@@ -76,6 +85,8 @@ class FolioAppState {
       onboardingDone: onboardingDone ?? this.onboardingDone,
       isLocked: isLocked ?? this.isLocked,
       darkMode: darkMode ?? this.darkMode,
+      liteMode: liteMode ?? this.liteMode,
+      language: language ?? this.language,
       currency: currency ?? this.currency,
       hideBalance: hideBalance ?? this.hideBalance,
       quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
@@ -107,6 +118,8 @@ class FolioNotifier extends StateNotifier<FolioAppState> {
     final prefs = await SharedPreferences.getInstance();
     final onboardingDone = prefs.getBool('folio_onboarding_done') ?? false;
     final darkMode = prefs.getBool('folio_dark_mode') ?? false;
+    final liteMode = prefs.getBool('folio_lite_mode') ?? false;
+    final langStr = prefs.getString('folio_language') ?? 'id';
     final hideBalance = prefs.getBool('folio_hide_balance') ?? false;
     final quietHours = prefs.getBool('folio_quiet_hours') ?? true;
     final currencyStr = prefs.getString('folio_currency') ?? 'idr';
@@ -116,6 +129,8 @@ class FolioNotifier extends StateNotifier<FolioAppState> {
     await _reloadFromDb(
       onboardingDone: onboardingDone,
       darkMode: darkMode,
+      liteMode: liteMode,
+      language: langStr == 'en' ? AppLanguage.en : AppLanguage.id,
       hideBalance: hideBalance,
       quietHours: quietHours,
       currency: currencyStr == 'usd' ? CurrencyCode.usd : CurrencyCode.idr,
@@ -128,6 +143,8 @@ class FolioNotifier extends StateNotifier<FolioAppState> {
   Future<void> _reloadFromDb({
     bool? onboardingDone,
     bool? darkMode,
+    bool? liteMode,
+    AppLanguage? language,
     bool? hideBalance,
     bool? quietHours,
     CurrencyCode? currency,
@@ -143,6 +160,8 @@ class FolioNotifier extends StateNotifier<FolioAppState> {
       loading: false,
       onboardingDone: onboardingDone ?? state.onboardingDone,
       darkMode: darkMode ?? state.darkMode,
+      liteMode: liteMode ?? state.liteMode,
+      language: language ?? state.language,
       hideBalance: hideBalance ?? state.hideBalance,
       quietHoursEnabled: quietHours ?? state.quietHoursEnabled,
       currency: currency ?? state.currency,
@@ -156,23 +175,28 @@ class FolioNotifier extends StateNotifier<FolioAppState> {
   }
 
   void _startRealtimeStreams() {
-    final cryptoTickers = <String>[
-      ...state.assets
-          .where((a) => a.category == AssetCategory.kripto)
-          .map((a) => a.ticker),
-      ...state.watchlist
-          .where((w) => w.category == AssetCategory.kripto)
-          .map((w) => w.ticker),
-    ];
-    _market.connectCryptoStream(cryptoTickers);
+    if (state.liteMode) {
+      _market.disconnectCryptoStream();
+      _wsSub?.cancel();
+    } else {
+      final cryptoTickers = <String>[
+        ...state.assets
+            .where((a) => a.category == AssetCategory.kripto)
+            .map((a) => a.ticker),
+        ...state.watchlist
+            .where((w) => w.category == AssetCategory.kripto)
+            .map((w) => w.ticker),
+      ];
+      _market.connectCryptoStream(cryptoTickers);
 
-    _wsSub?.cancel();
-    _wsSub = _market.quoteStream.listen(_handleIncomingQuote);
+      _wsSub?.cancel();
+      _wsSub = _market.quoteStream.listen(_handleIncomingQuote);
+    }
 
     refreshMarketPrices();
     _pollTimer?.cancel();
     _pollTimer = Timer.periodic(
-      const Duration(seconds: 20),
+      Duration(seconds: state.liteMode ? 60 : 20),
       (_) => refreshMarketPrices(),
     );
   }
@@ -299,11 +323,26 @@ class FolioNotifier extends StateNotifier<FolioAppState> {
   void setActivePortfolio(String id) =>
       state = state.copyWith(activePortfolioId: id);
 
-  Future<void> toggleDarkMode() async {
-    final next = !state.darkMode;
+  Future<void> toggleDarkMode() => setDarkMode(!state.darkMode);
+
+  Future<void> setDarkMode(bool isDark) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('folio_dark_mode', next);
-    state = state.copyWith(darkMode: next);
+    await prefs.setBool('folio_dark_mode', isDark);
+    state = state.copyWith(darkMode: isDark);
+  }
+
+  Future<void> toggleLiteMode() async {
+    final next = !state.liteMode;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('folio_lite_mode', next);
+    state = state.copyWith(liteMode: next);
+    _startRealtimeStreams();
+  }
+
+  Future<void> setLanguage(AppLanguage lang) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('folio_language', lang.name);
+    state = state.copyWith(language: lang);
   }
 
   Future<void> toggleHideBalance() async {

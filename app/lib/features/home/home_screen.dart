@@ -23,6 +23,7 @@ class HomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(folioProvider);
     final notifier = ref.read(folioProvider.notifier);
+    final l10n = state.l10n;
     final assets = state.filteredAssets;
     final summary = PnlCalculator.summarize(
       assets,
@@ -77,7 +78,7 @@ class HomeScreen extends ConsumerWidget {
               Row(
                 children: [
                   IconButton(
-                    tooltip: 'Tukar Mata Uang (${state.currency.name.toUpperCase()})',
+                    tooltip: state.currency.name.toUpperCase(),
                     onPressed: notifier.toggleCurrency,
                     icon: Container(
                       padding: const EdgeInsets.symmetric(
@@ -97,14 +98,12 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Analitik Portofolio',
                     onPressed: onOpenAnalytics,
                     icon: const Icon(Icons.pie_chart_outline_rounded),
                   ),
                   Stack(
                     children: [
                       IconButton(
-                        tooltip: 'Notifikasi',
                         onPressed: onOpenNotifications,
                         icon: const Icon(Icons.notifications_none_rounded),
                       ),
@@ -140,7 +139,7 @@ class HomeScreen extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Total Nilai Portofolio',
+                        l10n.totalPortfolioValue,
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       InkWell(
@@ -178,7 +177,7 @@ class HomeScreen extends ConsumerWidget {
                     children: [
                       PriceTickerChip(pct: summary.dayChangePct),
                       Text(
-                        'Hari ini ${FolioFormatters.formatMoney(summary.dayChangeValue, state.currency, compact: true, hidden: state.hideBalance)}',
+                        '${l10n.today} ${FolioFormatters.formatMoney(summary.dayChangeValue, state.currency, compact: true, hidden: state.hideBalance)}',
                         style: Theme.of(context)
                             .textTheme
                             .bodySmall
@@ -206,7 +205,7 @@ class HomeScreen extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Alert Aktif: $activeAlertCount rule SL/TP/Trigger',
+                        l10n.activeAlertsLabel(activeAlertCount),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                       Text(
@@ -233,7 +232,7 @@ class HomeScreen extends ConsumerWidget {
                 _portfolioChip(
                   context,
                   id: 'all',
-                  label: 'Semua Portofolio',
+                  label: l10n.allPortfolios,
                   active: state.activePortfolioId == 'all',
                   onTap: () => notifier.setActivePortfolio('all'),
                 ),
@@ -256,11 +255,11 @@ class HomeScreen extends ConsumerWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                'Aset Anda (${assets.length})',
+                l10n.yourAssets(assets.length),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               Text(
-                'Tarik ke bawah untuk refresh',
+                l10n.pullToRefresh,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -277,12 +276,12 @@ class HomeScreen extends ConsumerWidget {
                         size: 36, color: FolioColors.lightSubtext),
                     const SizedBox(height: 8),
                     Text(
-                      'Belum ada aset di portofolio ini',
+                      l10n.emptyAssetsTitle,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Tekan tombol + di bawah untuk menambah aset.',
+                      l10n.emptyAssetsSub,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
