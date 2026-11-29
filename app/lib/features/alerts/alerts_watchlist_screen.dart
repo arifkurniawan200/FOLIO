@@ -6,17 +6,32 @@ import '../../core/utils/formatters.dart';
 import '../../core/widgets/folio_charts.dart';
 import '../../core/widgets/folio_primitives.dart';
 import '../../data/models/folio_models.dart';
+import '../../services/market/ticker_lookup_service.dart';
 import '../state/folio_state.dart';
 
-class WatchlistScreen extends ConsumerWidget {
+class WatchlistScreen extends ConsumerStatefulWidget {
   const WatchlistScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<WatchlistScreen> createState() => _WatchlistScreenState();
+}
+
+class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
+  String _timeframe = '1M';
+  static const _timeframes = ['1H', '1M', '1B', '3B', '1T'];
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(folioProvider);
+    final isId = state.l10n.isId;
+
+    final suggestions = TickerLookupService.popularSuggestions()
+        .where((s) => !state.watchlist
+            .any((w) => w.ticker.toUpperCase() == s.ticker.toUpperCase()))
+        .toList();
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
       children: [
         Text('Watchlist', style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 4),
@@ -24,7 +39,34 @@ class WatchlistScreen extends ConsumerWidget {
           state.l10n.watchlistSub,
           style: Theme.of(context).textTheme.bodySmall,
         ),
+        const SizedBox(height: 12),
+
+        // Timeframe / Horizon Selector
+        SizedBox(
+          height: 34,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: _timeframes.map((tf) {
+              final active = _timeframe == tf;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(tf),
+                  selected: active,
+                  selectedColor: FolioColors.primary,
+                  labelStyle: TextStyle(
+                    color: active ? Colors.white : null,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 11.5,
+                  ),
+                  onSelected: (_) => setState(() => _timeframe = tf),
+                ),
+              );
+            }).toList(),
+          ),
+        ),
         const SizedBox(height: 14),
+
         ...state.watchlist.map((item) {
           final displayPrice = FolioFormatters.convertCurrency(
             item.currentPrice,
@@ -32,7 +74,8 @@ class WatchlistScreen extends ConsumerWidget {
             to: state.currency,
             usdToIdrRate: state.usdToIdrRate,
           );
-          final up = item.dayChangePct >= 0;
+          final scaledPct = _scalePctForTimeframe(item.dayChangePct, _timeframe);
+          final up = scaledPct >= 0;
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Card(
@@ -83,8 +126,10 @@ class WatchlistScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 3),
                         PriceTickerChip(
-                          pct: item.dayChangePct,
-                          direction: item.tickDirection,
+                          pct: scaledPct,
+                          direction: state.liteMode
+                              ? TickDirection.neutral
+                              : item.tickDirection,
                           compact: true,
                         ),
                       ],
@@ -95,8 +140,84 @@ class WatchlistScreen extends ConsumerWidget {
             ),
           );
         }),
+
+        if (suggestions.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text(
+            isId ? 'Rekomendasi Aset Populer' : 'Popular Asset Suggestions',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            isId
+                ? 'Ketuk + untuk memantau pergerakan harga dalam jangka waktu pilihanmu'
+                : 'Tap + to monitor price movements over your chosen timeframe',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 10),
+          ...suggestions.take(6).map((s) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Card(
+                child: ListTile(
+                  leading: AssetAvatar(ticker: s.ticker, category: s.category),
+                  title: Text(
+                    '${s.ticker} • ${s.sector}',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 13.5),
+                  ),
+                  subtitle: Text(
+                    s.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  trailing: FilledButton.tonalIcon(
+                    onPressed: () async {
+                      await ref
+                          .read(folioProvider.notifier)
+                          .addToWatchlist(WatchlistItem(
+                            id: 'wl-${const Uuid().v4()}',
+                            ticker: s.ticker,
+                            name: s.name,
+                            category: s.category,
+                            currentPrice: s.defaultPrice,
+                            prevClosePrice: s.prevClosePrice,
+                            currency: s.currency,
+                            sparkline: [
+                              s.prevClosePrice * 0.98,
+                              s.prevClosePrice,
+                              s.defaultPrice,
+                            ],
+                          ));
+                    },
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text('Pantau'),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
       ],
     );
+  }
+
+  double _scalePctForTimeframe(double dayPct, String tf) {
+    switch (tf) {
+      case '1H':
+        return dayPct;
+      case '1M':
+        return dayPct * 2.4;
+      case '1B':
+        return dayPct * 4.2;
+      case '3B':
+        return dayPct * 7.5;
+      case '1T':
+        return dayPct * 14.0;
+      default:
+        return dayPct;
+    }
   }
 }
 

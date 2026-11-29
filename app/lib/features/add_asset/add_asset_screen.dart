@@ -4,11 +4,18 @@ import 'package:uuid/uuid.dart';
 import '../../core/theme/folio_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/folio_models.dart';
+import '../../services/market/ticker_lookup_service.dart';
 import '../state/folio_state.dart';
 
 class AddAssetScreen extends ConsumerStatefulWidget {
-  const AddAssetScreen({super.key, required this.onSaved});
+  const AddAssetScreen({
+    super.key,
+    required this.onSaved,
+    this.prefillEntry,
+  });
+
   final VoidCallback onSaved;
+  final CatalogEntry? prefillEntry;
 
   @override
   ConsumerState<AddAssetScreen> createState() => _AddAssetScreenState();
@@ -17,6 +24,7 @@ class AddAssetScreen extends ConsumerStatefulWidget {
 class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
   final _tickerCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
+  final _sectorCtrl = TextEditingController(text: 'Umum');
   final _qtyCtrl = TextEditingController();
   final _buyPriceCtrl = TextEditingController();
   final _platformCtrl = TextEditingController(text: 'Stockbit');
@@ -24,22 +32,75 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
   AssetCategory _category = AssetCategory.sahamIdx;
   CurrencyCode _currency = CurrencyCode.idr;
   String _portfolioId = 'long-term';
+  bool _verifying = false;
+  String? _verifyMessage;
+  bool _isVerified = false;
 
-  static const _quickTemplates = [
-    ('BBCA', 'Bank Central Asia Tbk', AssetCategory.sahamIdx, CurrencyCode.idr, 'Stockbit', 10125.0),
-    ('BTC', 'Bitcoin', AssetCategory.kripto, CurrencyCode.usd, 'Binance', 94250.0),
-    ('NVDA', 'NVIDIA Corp', AssetCategory.sahamUs, CurrencyCode.usd, 'Pluang', 141.8),
-    ('ANTM-AU', 'Emas Antam LM', AssetCategory.emas, CurrencyCode.idr, 'Brankas LM', 1565000.0),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    if (widget.prefillEntry != null) {
+      _applyCatalogEntry(widget.prefillEntry!);
+    }
+  }
+
+  void _applyCatalogEntry(CatalogEntry entry) {
+    _tickerCtrl.text = entry.ticker;
+    _nameCtrl.text = entry.name;
+    _sectorCtrl.text = entry.sector;
+    _category = entry.category;
+    _currency = entry.currency;
+    _platformCtrl.text = entry.defaultPlatform;
+    _buyPriceCtrl.text = entry.defaultPrice.toString();
+    _isVerified = true;
+    _verifyMessage = 'Terverifikasi (${entry.sector})';
+  }
 
   @override
   void dispose() {
     _tickerCtrl.dispose();
     _nameCtrl.dispose();
+    _sectorCtrl.dispose();
     _qtyCtrl.dispose();
     _buyPriceCtrl.dispose();
     _platformCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _verifyTicker() async {
+    final ticker = _tickerCtrl.text.trim().toUpperCase();
+    if (ticker.isEmpty) return;
+    setState(() {
+      _verifying = true;
+      _verifyMessage = null;
+    });
+
+    final result = await TickerLookupService().verifyAndAutoFill(
+      ticker,
+      categoryHint: _category,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _verifying = false;
+      if (result != null && result.verified) {
+        _isVerified = true;
+        _tickerCtrl.text = result.ticker;
+        _nameCtrl.text = result.name;
+        _sectorCtrl.text = result.sector;
+        _category = result.category;
+        _currency = result.currency;
+        _buyPriceCtrl.text = result.currentPrice >= 100
+            ? result.currentPrice.toStringAsFixed(0)
+            : result.currentPrice.toStringAsFixed(2);
+        _verifyMessage =
+            'Terverifikasi via ${result.source} • ${result.sector}';
+      } else {
+        _isVerified = false;
+        _verifyMessage =
+            'Ticker "$ticker" tidak ditemukan di bursa. Anda tetap bisa simpan sebagai Aset Kustom.';
+      }
+    });
   }
 
   Future<void> _save() async {
@@ -48,7 +109,8 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
     final price = double.tryParse(_buyPriceCtrl.text) ?? 0;
     if (ticker.isEmpty || qty <= 0 || price <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Lengkapi ticker, jumlah, dan harga beli.')),
+        const SnackBar(
+            content: Text('Lengkapi ticker, jumlah, dan harga beli.')),
       );
       return;
     }
@@ -59,7 +121,9 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
       ticker: ticker,
       name: _nameCtrl.text.trim().isEmpty ? ticker : _nameCtrl.text.trim(),
       category: _category,
-      sector: 'Umum',
+      sector: _sectorCtrl.text.trim().isEmpty
+          ? 'Umum'
+          : _sectorCtrl.text.trim(),
       platform: _platformCtrl.text.trim().isEmpty
           ? 'Manual'
           : _platformCtrl.text.trim(),
@@ -86,6 +150,10 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
     _nameCtrl.clear();
     _qtyCtrl.clear();
     _buyPriceCtrl.clear();
+    setState(() {
+      _isVerified = false;
+      _verifyMessage = null;
+    });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$ticker ditambahkan ke portofolio!')),
     );
@@ -108,26 +176,96 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 12),
+
+        // Popular Quick Chips
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: _quickTemplates.map((tpl) {
+          children: TickerLookupService.popularSuggestions().take(6).map((tpl) {
             return ActionChip(
-              label: Text('${tpl.$1} • ${tpl.$3.label}'),
-              onPressed: () {
-                setState(() {
-                  _tickerCtrl.text = tpl.$1;
-                  _nameCtrl.text = tpl.$2;
-                  _category = tpl.$3;
-                  _currency = tpl.$4;
-                  _platformCtrl.text = tpl.$5;
-                  _buyPriceCtrl.text = tpl.$6.toString();
-                });
-              },
+              label: Text('${tpl.ticker} • ${tpl.sector}'),
+              onPressed: () => setState(() => _applyCatalogEntry(tpl)),
             );
           }).toList(),
         ),
         const SizedBox(height: 16),
+
+        // Ticker Input + Live Verify Button
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _tickerCtrl,
+                textCapitalization: TextCapitalization.characters,
+                onChanged: (_) {
+                  if (_isVerified || _verifyMessage != null) {
+                    setState(() {
+                      _isVerified = false;
+                      _verifyMessage = null;
+                    });
+                  }
+                },
+                decoration: const InputDecoration(
+                  labelText: 'Ticker / Kode (mis. BBCA, NVDA, BTC)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            SizedBox(
+              height: 54,
+              child: FilledButton.tonal(
+                onPressed: _verifying ? null : _verifyTicker,
+                child: _verifying
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(l10n.isId ? 'Verifikasi' : 'Verify'),
+              ),
+            ),
+          ],
+        ),
+
+        if (_verifyMessage != null) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: (_isVerified ? FolioColors.positive : FolioColors.warning)
+                  .withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  _isVerified
+                      ? Icons.verified_rounded
+                      : Icons.info_outline_rounded,
+                  size: 16,
+                  color:
+                      _isVerified ? FolioColors.positive : FolioColors.warning,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _verifyMessage!,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: _isVerified
+                          ? FolioColors.positive
+                          : FolioColors.warning,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+
         DropdownButtonFormField<AssetCategory>(
           initialValue: _category,
           decoration: const InputDecoration(
@@ -141,9 +279,10 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
             if (v != null) {
               setState(() {
                 _category = v;
-                _currency = (v == AssetCategory.kripto || v == AssetCategory.sahamUs)
-                    ? CurrencyCode.usd
-                    : CurrencyCode.idr;
+                _currency =
+                    (v == AssetCategory.kripto || v == AssetCategory.sahamUs)
+                        ? CurrencyCode.usd
+                        : CurrencyCode.idr;
               });
             }
           },
@@ -152,22 +291,21 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
         Row(
           children: [
             Expanded(
+              flex: 2,
               child: TextField(
-                controller: _tickerCtrl,
-                textCapitalization: TextCapitalization.characters,
+                controller: _nameCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'Ticker / Kode',
+                  labelText: 'Nama Aset (Auto-Fill)',
                   border: OutlineInputBorder(),
                 ),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              flex: 2,
               child: TextField(
-                controller: _nameCtrl,
+                controller: _sectorCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'Nama Aset',
+                  labelText: 'Sektor',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -231,9 +369,9 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
           child: FilledButton(
             style: FilledButton.styleFrom(backgroundColor: FolioColors.primary),
             onPressed: _save,
-            child: const Text(
-              'Simpan Aset',
-              style: TextStyle(fontWeight: FontWeight.w700),
+            child: Text(
+              l10n.saveAsset,
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
         ),

@@ -413,6 +413,16 @@ class FolioNotifier extends StateNotifier<FolioAppState> {
     await _reloadFromDb();
   }
 
+  Future<void> addToWatchlist(WatchlistItem item) async {
+    final exists = state.watchlist.any(
+      (w) => w.ticker.toUpperCase() == item.ticker.toUpperCase(),
+    );
+    if (exists) return;
+    await _db.upsertWatchlistItem(item);
+    await _reloadFromDb();
+    _startRealtimeStreams();
+  }
+
   Future<void> markAllNotificationsRead() async {
     await _db.markAllNotificationsRead();
     await _reloadFromDb();

@@ -22,13 +22,17 @@ class FolioColors {
 }
 
 class FolioTheme {
+  static const String fontFamily = 'PlusJakartaSans';
+
   static const TextStyle tabularBase = TextStyle(
+    fontFamily: fontFamily,
     fontFeatures: [FontFeature.tabularFigures()],
   );
 
   static ThemeData light() {
     return ThemeData(
       useMaterial3: true,
+      fontFamily: fontFamily,
       brightness: Brightness.light,
       scaffoldBackgroundColor: FolioColors.lightBg,
       colorScheme: const ColorScheme.light(
@@ -40,7 +44,7 @@ class FolioTheme {
         color: FolioColors.lightCard,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           side: const BorderSide(color: FolioColors.lightBorder, width: 1),
         ),
       ),
@@ -57,6 +61,7 @@ class FolioTheme {
   static ThemeData dark() {
     return ThemeData(
       useMaterial3: true,
+      fontFamily: fontFamily,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: FolioColors.darkBg,
       colorScheme: const ColorScheme.dark(
@@ -68,7 +73,7 @@ class FolioTheme {
         color: FolioColors.darkCard,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
           side: const BorderSide(color: FolioColors.darkBorder, width: 1),
         ),
       ),

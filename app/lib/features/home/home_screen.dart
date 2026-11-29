@@ -9,7 +9,7 @@ import '../../data/services/pnl_calculator.dart';
 import '../asset_detail/asset_detail_screen.dart';
 import '../state/folio_state.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({
     super.key,
     required this.onOpenNotifications,
@@ -20,7 +20,16 @@ class HomeScreen extends ConsumerWidget {
   final VoidCallback onOpenAnalytics;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  String _timeframe = '1M';
+
+  static const _timeframes = ['1H', '1M', '3B', '1T', 'YTD', 'Semua'];
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(folioProvider);
     final notifier = ref.read(folioProvider.notifier);
     final l10n = state.l10n;
@@ -31,13 +40,16 @@ class HomeScreen extends ConsumerWidget {
       usdToIdrRate: state.usdToIdrRate,
     );
 
-    final chartSeries = _buildPortfolioSeries(assets, summary.totalValue);
+    final chartSeries =
+        _buildPortfolioSeries(assets, summary.totalValue, _timeframe);
+    final periodPct = _periodReturnPct(chartSeries, summary.dayChangePct);
     final activeAlertCount = state.alertRules.where((r) => r.active).length;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return RefreshIndicator(
       onRefresh: () => notifier.refreshMarketPrices(),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
         children: [
           // Header
           Row(
@@ -46,11 +58,15 @@ class HomeScreen extends ConsumerWidget {
               Row(
                 children: [
                   Container(
-                    width: 32,
-                    height: 32,
+                    width: 34,
+                    height: 34,
                     decoration: BoxDecoration(
-                      color: FolioColors.primary,
-                      borderRadius: BorderRadius.circular(10),
+                      gradient: const LinearGradient(
+                        colors: [FolioColors.primary, Color(0xFF5A75FF)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(11),
                     ),
                     alignment: Alignment.center,
                     child: const Text(
@@ -58,6 +74,7 @@ class HomeScreen extends ConsumerWidget {
                       style: TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w800,
+                        fontSize: 16,
                       ),
                     ),
                   ),
@@ -68,7 +85,10 @@ class HomeScreen extends ConsumerWidget {
                       const Text(
                         'FOLIO',
                         style: TextStyle(
-                            fontWeight: FontWeight.w800, fontSize: 16),
+                          fontWeight: FontWeight.w800,
+                          fontSize: 17,
+                          letterSpacing: -0.3,
+                        ),
                       ),
                       DataStatusBadge(status: state.dataStatus),
                     ],
@@ -82,11 +102,11 @@ class HomeScreen extends ConsumerWidget {
                     onPressed: notifier.toggleCurrency,
                     icon: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
+                          horizontal: 9, vertical: 4),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                            color: Theme.of(context).dividerColor),
+                        border:
+                            Border.all(color: Theme.of(context).dividerColor),
                       ),
                       child: Text(
                         state.currency.name.toUpperCase(),
@@ -98,13 +118,13 @@ class HomeScreen extends ConsumerWidget {
                     ),
                   ),
                   IconButton(
-                    onPressed: onOpenAnalytics,
+                    onPressed: widget.onOpenAnalytics,
                     icon: const Icon(Icons.pie_chart_outline_rounded),
                   ),
                   Stack(
                     children: [
                       IconButton(
-                        onPressed: onOpenNotifications,
+                        onPressed: widget.onOpenNotifications,
                         icon: const Icon(Icons.notifications_none_rounded),
                       ),
                       if (state.unreadNotificationCount > 0)
@@ -128,97 +148,146 @@ class HomeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
 
-          // Main Net Worth Card
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        l10n.totalPortfolioValue,
-                        style: Theme.of(context).textTheme.bodySmall,
+          // Hero Net Worth Card with subtle brand accent
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? [const Color(0xFF162038), FolioColors.darkCard]
+                    : [const Color(0xFFF3F6FF), FolioColors.lightCard],
+              ),
+              border: Border.all(
+                color: isDark
+                    ? FolioColors.primary.withValues(alpha: 0.25)
+                    : FolioColors.primary.withValues(alpha: 0.16),
+              ),
+            ),
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      l10n.totalPortfolioValue,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                    ),
+                    InkWell(
+                      onTap: notifier.toggleHideBalance,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(
+                          state.hideBalance
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          size: 18,
+                          color: FolioColors.lightSubtext,
+                        ),
                       ),
-                      InkWell(
-                        onTap: notifier.toggleHideBalance,
-                        borderRadius: BorderRadius.circular(8),
-                        child: Padding(
-                          padding: const EdgeInsets.all(4),
-                          child: Icon(
-                            state.hideBalance
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                            size: 18,
-                            color: FolioColors.lightSubtext,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  FolioFormatters.formatMoney(
+                    summary.totalValue,
+                    state.currency,
+                    hidden: state.hideBalance,
+                  ),
+                  style: Theme.of(context).textTheme.headlineMedium?.merge(
+                        FolioTheme.tabularBase,
+                      ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    PriceTickerChip(pct: periodPct),
+                    Text(
+                      '${l10n.today} ${FolioFormatters.formatMoney(summary.dayChangeValue, state.currency, compact: true, hidden: state.hideBalance)}',
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.merge(FolioTheme.tabularBase),
+                    ),
+                    Text(
+                      '• P&L ${FolioFormatters.formatPercent(summary.unrealizedPlPct)}',
+                      style: FolioTheme.tabularBase.copyWith(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: summary.unrealizedPl >= 0
+                            ? FolioColors.positive
+                            : FolioColors.negative,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                InteractivePerformanceChart(
+                  values: chartSeries,
+                  height: 130,
+                ),
+                const SizedBox(height: 10),
+
+                // Timeframe Selector on Front Chart
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: _timeframes.map((tf) {
+                    final active = _timeframe == tf;
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () => setState(() => _timeframe = tf),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: active
+                              ? FolioColors.primary
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          tf,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: active
+                                ? Colors.white
+                                : FolioColors.lightSubtext,
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    FolioFormatters.formatMoney(
-                      summary.totalValue,
-                      state.currency,
-                      hidden: state.hideBalance,
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      l10n.activeAlertsLabel(activeAlertCount),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
-                    style: Theme.of(context).textTheme.headlineMedium?.merge(
-                          FolioTheme.tabularBase,
-                        ),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      PriceTickerChip(pct: summary.dayChangePct),
-                      Text(
-                        '${l10n.today} ${FolioFormatters.formatMoney(summary.dayChangeValue, state.currency, compact: true, hidden: state.hideBalance)}',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.merge(FolioTheme.tabularBase),
-                      ),
-                      Text(
-                        '• P&L ${FolioFormatters.formatPercent(summary.unrealizedPlPct)}',
-                        style: FolioTheme.tabularBase.copyWith(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: summary.unrealizedPl >= 0
-                              ? FolioColors.positive
-                              : FolioColors.negative,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  InteractivePerformanceChart(
-                    values: chartSeries,
-                    height: 130,
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        l10n.activeAlertsLabel(activeAlertCount),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      Text(
-                        '1 USD = Rp ${state.usdToIdrRate.round()}',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.merge(FolioTheme.tabularBase),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+                    Text(
+                      '1 USD = Rp ${state.usdToIdrRate.round()}',
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodySmall
+                          ?.merge(FolioTheme.tabularBase),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 14),
@@ -301,7 +370,7 @@ class HomeScreen extends ConsumerWidget {
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Card(
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(20),
                     onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
@@ -322,12 +391,25 @@ class HomeScreen extends ConsumerWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  asset.ticker,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 14,
-                                  ),
+                                Row(
+                                  children: [
+                                    Text(
+                                      asset.ticker,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      asset.sector,
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        color: FolioColors.lightSubtext,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                                 Text(
                                   '${FolioFormatters.formatQty(asset.qty)} ${asset.unit} • ${asset.platform}',
@@ -365,7 +447,9 @@ class HomeScreen extends ConsumerWidget {
                               const SizedBox(height: 3),
                               PriceTickerChip(
                                 pct: asset.dayChangePct,
-                                direction: asset.tickDirection,
+                                direction: state.liteMode
+                                    ? TickDirection.neutral
+                                    : asset.tickDirection,
                                 compact: true,
                               ),
                             ],
@@ -405,18 +489,75 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  List<double> _buildPortfolioSeries(List<Asset> assets, double currentTotal) {
+  List<double> _buildPortfolioSeries(
+    List<Asset> assets,
+    double currentTotal,
+    String timeframe,
+  ) {
     if (assets.isEmpty || currentTotal <= 0) {
       return [0, 0, 0, 0, 0, 0];
     }
-    return [
-      currentTotal * 0.91,
-      currentTotal * 0.93,
-      currentTotal * 0.925,
-      currentTotal * 0.955,
-      currentTotal * 0.97,
-      currentTotal * 0.985,
-      currentTotal,
-    ];
+    switch (timeframe) {
+      case '1H':
+        return [
+          currentTotal * 0.992,
+          currentTotal * 0.995,
+          currentTotal * 0.994,
+          currentTotal * 0.998,
+          currentTotal * 0.997,
+          currentTotal,
+        ];
+      case '1M':
+        return [
+          currentTotal * 0.96,
+          currentTotal * 0.975,
+          currentTotal * 0.968,
+          currentTotal * 0.985,
+          currentTotal * 0.991,
+          currentTotal,
+        ];
+      case '3B':
+        return [
+          currentTotal * 0.89,
+          currentTotal * 0.92,
+          currentTotal * 0.91,
+          currentTotal * 0.95,
+          currentTotal * 0.97,
+          currentTotal,
+        ];
+      case '1T':
+        return [
+          currentTotal * 0.78,
+          currentTotal * 0.83,
+          currentTotal * 0.81,
+          currentTotal * 0.88,
+          currentTotal * 0.94,
+          currentTotal,
+        ];
+      case 'YTD':
+        return [
+          currentTotal * 0.84,
+          currentTotal * 0.87,
+          currentTotal * 0.90,
+          currentTotal * 0.93,
+          currentTotal * 0.96,
+          currentTotal,
+        ];
+      default: // Semua
+        return [
+          currentTotal * 0.68,
+          currentTotal * 0.74,
+          currentTotal * 0.79,
+          currentTotal * 0.85,
+          currentTotal * 0.92,
+          currentTotal,
+        ];
+    }
+  }
+
+  double _periodReturnPct(List<double> series, double dayPct) {
+    if (_timeframe == '1H') return dayPct;
+    if (series.length < 2 || series.first <= 0) return dayPct;
+    return ((series.last - series.first) / series.first) * 100;
   }
 }
