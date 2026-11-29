@@ -9,9 +9,14 @@ class FolioDatabase {
   static final FolioDatabase instance = FolioDatabase._();
 
   Database? _db;
+  Future<Database>? _dbFuture;
 
-  Future<Database> get database async {
-    if (_db != null) return _db!;
+  Future<Database> get database {
+    if (_db != null) return Future.value(_db!);
+    return _dbFuture ??= _openDb();
+  }
+
+  Future<Database> _openDb() async {
     final dbPath = await getDatabasesPath();
     final fullPath = p.join(dbPath, 'folio_local.db');
     _db = await openDatabase(
@@ -24,7 +29,7 @@ class FolioDatabase {
 
   Future<void> _onCreate(Database db, int version) async {
     await db.execute('''
-      CREATE TABLE portfolios (
+      CREATE TABLE IF NOT EXISTS portfolios (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         description TEXT,
@@ -34,7 +39,7 @@ class FolioDatabase {
     ''');
 
     await db.execute('''
-      CREATE TABLE assets (
+      CREATE TABLE IF NOT EXISTS assets (
         id TEXT PRIMARY KEY,
         portfolio_id TEXT NOT NULL,
         ticker TEXT NOT NULL,
@@ -57,7 +62,7 @@ class FolioDatabase {
     ''');
 
     await db.execute('''
-      CREATE TABLE transactions (
+      CREATE TABLE IF NOT EXISTS transactions (
         id TEXT PRIMARY KEY,
         asset_id TEXT NOT NULL,
         type TEXT NOT NULL,
@@ -70,7 +75,7 @@ class FolioDatabase {
     ''');
 
     await db.execute('''
-      CREATE TABLE alert_rules (
+      CREATE TABLE IF NOT EXISTS alert_rules (
         id TEXT PRIMARY KEY,
         asset_id TEXT,
         ticker TEXT NOT NULL,
@@ -87,7 +92,7 @@ class FolioDatabase {
     ''');
 
     await db.execute('''
-      CREATE TABLE watchlist (
+      CREATE TABLE IF NOT EXISTS watchlist (
         id TEXT PRIMARY KEY,
         ticker TEXT NOT NULL,
         name TEXT NOT NULL,
@@ -100,7 +105,7 @@ class FolioDatabase {
     ''');
 
     await db.execute('''
-      CREATE TABLE price_cache (
+      CREATE TABLE IF NOT EXISTS price_cache (
         ticker TEXT PRIMARY KEY,
         current_price REAL NOT NULL,
         prev_close_price REAL NOT NULL,
@@ -111,7 +116,7 @@ class FolioDatabase {
     ''');
 
     await db.execute('''
-      CREATE TABLE notifications_log (
+      CREATE TABLE IF NOT EXISTS notifications_log (
         id TEXT PRIMARY KEY,
         title TEXT NOT NULL,
         body TEXT NOT NULL,
