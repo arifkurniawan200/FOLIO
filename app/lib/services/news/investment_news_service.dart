@@ -77,6 +77,42 @@ class InvestmentNewsService {
     return collected.take(12).toList();
   }
 
+  /// Mengambil berita khusus untuk emiten / ticker tertentu via Google News RSS.
+  Future<List<InvestmentNewsItem>> fetchNewsForTicker(
+    String ticker, {
+    String? name,
+    bool isIdx = true,
+  }) async {
+    final cleanTicker = ticker.trim().toUpperCase();
+    final query = isIdx
+        ? '$cleanTicker saham ${name ?? ''}'
+        : '$cleanTicker ${name ?? ''} stock';
+    final url = isIdx
+        ? 'https://news.google.com/rss/search?q=${Uri.encodeQueryComponent(query)}&hl=id&gl=ID&ceid=ID:id'
+        : 'https://news.google.com/rss/search?q=${Uri.encodeQueryComponent(query)}&hl=en-US&gl=US&ceid=US:en';
+
+    try {
+      final res = await _http.get(Uri.parse(url)).timeout(const Duration(seconds: 5));
+      if (res.statusCode == 200) {
+        final items = parseRssXml(res.body, source: 'Google News', tag: cleanTicker);
+        if (items.isNotEmpty) return items;
+      }
+    } catch (_) {}
+
+    return [
+      InvestmentNewsItem(
+        title: 'Berita & Kinerja Terkini $cleanTicker (${name ?? cleanTicker})',
+        source: 'Yahoo Finance',
+        url: isIdx
+            ? 'https://finance.yahoo.com/quote/$cleanTicker.JK/news'
+            : 'https://finance.yahoo.com/quote/$cleanTicker/news',
+        publishedAt: 'Terkini',
+        tag: cleanTicker,
+      ),
+      ...fallbackNews.take(2),
+    ];
+  }
+
   /// Parser RSS XML deterministik (dapat diuji unit test).
   static List<InvestmentNewsItem> parseRssXml(
     String xmlBody, {

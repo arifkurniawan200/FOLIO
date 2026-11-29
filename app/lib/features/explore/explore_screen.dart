@@ -9,6 +9,7 @@ import '../../data/models/folio_models.dart';
 import '../../services/market/ticker_lookup_service.dart';
 import '../../services/news/investment_news_service.dart';
 import '../state/folio_state.dart';
+import 'ticker_detail_screen.dart';
 
 class ExploreScreen extends ConsumerStatefulWidget {
   const ExploreScreen({super.key, required this.onQuickAddAsset});
@@ -245,9 +246,26 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => TickerDetailScreen(
+                        ticker: item.ticker,
+                        name: item.name,
+                        category: item.category,
+                        sector: item.sector,
+                        currency: item.currency,
+                        currentPrice: item.defaultPrice,
+                        prevClosePrice: item.prevClosePrice,
+                        unit: item.unit,
+                        defaultPlatform: item.defaultPlatform,
+                      ),
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(
                     children: [
                       AssetAvatar(ticker: item.ticker, category: item.category),
                       const SizedBox(width: 12),
@@ -362,6 +380,7 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
                   ),
                 ),
               ),
+            ),
             );
           }),
 

@@ -7,6 +7,7 @@ import '../../core/widgets/folio_charts.dart';
 import '../../core/widgets/folio_primitives.dart';
 import '../../data/models/folio_models.dart';
 import '../../services/market/ticker_lookup_service.dart';
+import '../explore/ticker_detail_screen.dart';
 import '../state/folio_state.dart';
 
 class WatchlistScreen extends ConsumerStatefulWidget {
@@ -79,9 +80,24 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => TickerDetailScreen(
+                      ticker: item.ticker,
+                      name: item.name,
+                      category: item.category,
+                      sector: item.category.label,
+                      currency: item.currency,
+                      currentPrice: item.currentPrice,
+                      prevClosePrice: item.prevClosePrice,
+                    ),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
                   children: [
                     AssetAvatar(ticker: item.ticker, category: item.category),
                     const SizedBox(width: 12),
@@ -137,6 +153,7 @@ class _WatchlistScreenState extends ConsumerState<WatchlistScreen> {
                   ],
                 ),
               ),
+            ),
             ),
           );
         }),

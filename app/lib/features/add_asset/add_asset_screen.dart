@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/theme/folio_theme.dart';
 import '../../core/utils/formatters.dart';
+import '../../core/widgets/folio_primitives.dart';
 import '../../data/models/folio_models.dart';
 import '../../services/market/ticker_lookup_service.dart';
 import '../state/folio_state.dart';
@@ -51,9 +52,13 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
     _category = entry.category;
     _currency = entry.currency;
     _platformCtrl.text = entry.defaultPlatform;
-    _buyPriceCtrl.text = entry.defaultPrice.toString();
+    if (entry.defaultPrice > 0) {
+      _buyPriceCtrl.text = entry.defaultPrice >= 100
+          ? entry.defaultPrice.toStringAsFixed(0)
+          : entry.defaultPrice.toStringAsFixed(2);
+    }
     _isVerified = true;
-    _verifyMessage = 'Terverifikasi (${entry.sector})';
+    _verifyMessage = '${entry.name} (${entry.sector})';
   }
 
   @override
@@ -93,12 +98,11 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
         _buyPriceCtrl.text = result.currentPrice >= 100
             ? result.currentPrice.toStringAsFixed(0)
             : result.currentPrice.toStringAsFixed(2);
-        _verifyMessage =
-            'Terverifikasi via ${result.source} • ${result.sector}';
+        _verifyMessage = '${result.name} • ${result.source}';
       } else {
         _isVerified = false;
         _verifyMessage =
-            'Ticker "$ticker" tidak ditemukan di bursa. Anda tetap bisa simpan sebagai Aset Kustom.';
+            'Ticker "$ticker" tidak ditemukan. Buka "Opsi Lanjutan" untuk simpan sebagai Aset Kustom.';
       }
     });
   }
@@ -110,7 +114,7 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
     if (ticker.isEmpty || qty <= 0 || price <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Lengkapi ticker, jumlah, dan harga beli.')),
+            content: Text('Isi Ticker, Jumlah Unit, dan Harga Beli.')),
       );
       return;
     }
@@ -146,14 +150,6 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
 
     await ref.read(folioProvider.notifier).addAsset(asset);
     if (!mounted) return;
-    _tickerCtrl.clear();
-    _nameCtrl.clear();
-    _qtyCtrl.clear();
-    _buyPriceCtrl.clear();
-    setState(() {
-      _isVerified = false;
-      _verifyMessage = null;
-    });
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$ticker ditambahkan ke portofolio!')),
     );
@@ -172,25 +168,32 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
         Text(l10n.addAssetTitle, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 4),
         Text(
-          l10n.addAssetSub,
+          l10n.isId
+              ? 'Ketik kode ticker lalu Verifikasi, cukup isi jumlah & harga beli.'
+              : 'Enter ticker and Verify, then just fill quantity & buy price.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 12),
 
-        // Popular Quick Chips
+        // Quick Popular Chips
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: TickerLookupService.popularSuggestions().take(6).map((tpl) {
+          children: TickerLookupService.popularSuggestions().take(5).map((tpl) {
             return ActionChip(
-              label: Text('${tpl.ticker} • ${tpl.sector}'),
+              avatar: AssetAvatar(
+                ticker: tpl.ticker,
+                category: tpl.category,
+                size: 22,
+              ),
+              label: Text(tpl.ticker),
               onPressed: () => setState(() => _applyCatalogEntry(tpl)),
             );
           }).toList(),
         ),
         const SizedBox(height: 16),
 
-        // Ticker Input + Live Verify Button
+        // 1. Ticker + Verify
         Row(
           children: [
             Expanded(
@@ -206,7 +209,7 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
                   }
                 },
                 decoration: const InputDecoration(
-                  labelText: 'Ticker / Kode (mis. BBCA, NVDA, BTC)',
+                  labelText: 'Ticker (BBCA, NVDA, BTC)',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -228,91 +231,61 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
           ],
         ),
 
+        // Auto-Filled Preview Card
         if (_verifyMessage != null) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: (_isVerified ? FolioColors.positive : FolioColors.warning)
-                  .withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
+                  .withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
               children: [
-                Icon(
-                  _isVerified
-                      ? Icons.verified_rounded
-                      : Icons.info_outline_rounded,
-                  size: 16,
-                  color:
-                      _isVerified ? FolioColors.positive : FolioColors.warning,
-                ),
-                const SizedBox(width: 8),
+                if (_isVerified) ...[
+                  AssetAvatar(
+                    ticker: _tickerCtrl.text.trim().toUpperCase(),
+                    category: _category,
+                    size: 34,
+                  ),
+                  const SizedBox(width: 10),
+                ] else ...[
+                  const Icon(Icons.info_outline_rounded,
+                      size: 18, color: FolioColors.warning),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
-                  child: Text(
-                    _verifyMessage!,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      color: _isVerified
-                          ? FolioColors.positive
-                          : FolioColors.warning,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _isVerified ? 'Terverifikasi • ${_category.label}' : 'Tidak ditemukan',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: _isVerified
+                              ? FolioColors.positive
+                              : FolioColors.warning,
+                        ),
+                      ),
+                      Text(
+                        _verifyMessage!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
         ],
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
 
-        DropdownButtonFormField<AssetCategory>(
-          initialValue: _category,
-          decoration: const InputDecoration(
-            labelText: 'Kategori Aset',
-            border: OutlineInputBorder(),
-          ),
-          items: AssetCategory.values
-              .map((c) => DropdownMenuItem(value: c, child: Text(c.label)))
-              .toList(),
-          onChanged: (v) {
-            if (v != null) {
-              setState(() {
-                _category = v;
-                _currency =
-                    (v == AssetCategory.kripto || v == AssetCategory.sahamUs)
-                        ? CurrencyCode.usd
-                        : CurrencyCode.idr;
-              });
-            }
-          },
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              flex: 2,
-              child: TextField(
-                controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Nama Aset (Auto-Fill)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: TextField(
-                controller: _sectorCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Sektor',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
+        // 2. Only 2 Main Inputs: Qty & Buy Price
         Row(
           children: [
             Expanded(
@@ -338,32 +311,95 @@ class _AddAssetScreenState extends ConsumerState<AddAssetScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        if (portfolios.isNotEmpty)
-          DropdownButtonFormField<String>(
-            initialValue: portfolios.any((p) => p.id == _portfolioId)
-                ? _portfolioId
-                : portfolios.first.id,
-            decoration: const InputDecoration(
-              labelText: 'Simpan ke Portofolio',
-              border: OutlineInputBorder(),
+        const SizedBox(height: 10),
+
+        // Collapsible Advanced / Custom Options
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: Text(
+            l10n.isId
+                ? 'Opsi Lanjutan (Portofolio, Platform, Aset Kustom)'
+                : 'Advanced Options (Portfolio, Platform, Custom)',
+            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+          ),
+          children: [
+            const SizedBox(height: 8),
+            DropdownButtonFormField<AssetCategory>(
+              initialValue: _category,
+              decoration: const InputDecoration(
+                labelText: 'Kategori Aset',
+                border: OutlineInputBorder(),
+              ),
+              items: AssetCategory.values
+                  .map((c) => DropdownMenuItem(value: c, child: Text(c.label)))
+                  .toList(),
+              onChanged: (v) {
+                if (v != null) {
+                  setState(() {
+                    _category = v;
+                    _currency = (v == AssetCategory.kripto ||
+                            v == AssetCategory.sahamUs)
+                        ? CurrencyCode.usd
+                        : CurrencyCode.idr;
+                  });
+                }
+              },
             ),
-            items: portfolios
-                .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name)))
-                .toList(),
-            onChanged: (v) {
-              if (v != null) setState(() => _portfolioId = v);
-            },
-          ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _platformCtrl,
-          decoration: const InputDecoration(
-            labelText: 'Platform / Broker',
-            border: OutlineInputBorder(),
-          ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama Aset',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _sectorCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Sektor',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (portfolios.isNotEmpty)
+              DropdownButtonFormField<String>(
+                initialValue: portfolios.any((p) => p.id == _portfolioId)
+                    ? _portfolioId
+                    : portfolios.first.id,
+                decoration: const InputDecoration(
+                  labelText: 'Portofolio',
+                  border: OutlineInputBorder(),
+                ),
+                items: portfolios
+                    .map((p) =>
+                        DropdownMenuItem(value: p.id, child: Text(p.name)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setState(() => _portfolioId = v);
+                },
+              ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _platformCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Platform / Broker',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
         ),
-        const SizedBox(height: 18),
+
+        const SizedBox(height: 14),
         SizedBox(
           height: 50,
           child: FilledButton(

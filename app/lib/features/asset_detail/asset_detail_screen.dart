@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 import '../../core/theme/folio_theme.dart';
 import '../../core/utils/formatters.dart';
@@ -10,6 +11,7 @@ import '../../data/models/folio_models.dart';
 import '../../data/services/pnl_calculator.dart';
 import '../../services/alerts/alert_evaluator.dart';
 import '../../services/market/market_data_service.dart';
+import '../../services/news/investment_news_service.dart';
 import '../state/folio_state.dart';
 
 class AssetDetailScreen extends ConsumerStatefulWidget {
@@ -26,12 +28,29 @@ class _AssetDetailScreenState extends ConsumerState<AssetDetailScreen> {
   List<AssetTransaction> _transactions = [];
   String _timeframe = '1M';
   List<double>? _liveSeries;
+  List<InvestmentNewsItem> _news = [];
 
   @override
   void initState() {
     super.initState();
     _loadTransactions();
     _loadHistoricalSeries('1M');
+    _loadTickerNews();
+  }
+
+  Future<void> _loadTickerNews() async {
+    final assets = ref.read(folioProvider).assets;
+    final asset = assets.cast<Asset?>().firstWhere(
+          (a) => a!.id == widget.assetId,
+          orElse: () => null,
+        );
+    if (asset == null) return;
+    final items = await InvestmentNewsService().fetchNewsForTicker(
+      asset.ticker,
+      name: asset.name,
+      isIdx: asset.category == AssetCategory.sahamIdx,
+    );
+    if (mounted) setState(() => _news = items);
   }
 
   Future<void> _loadTransactions() async {
@@ -397,6 +416,42 @@ class _AssetDetailScreenState extends ConsumerState<AssetDetailScreen> {
               ),
             ),
           ),
+          if (_news.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              'Berita Terkait ${asset.ticker}',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            ..._news.map((article) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Card(
+                  child: ListTile(
+                    onTap: () async {
+                      final uri = Uri.tryParse(article.url);
+                      if (uri != null) {
+                        await launchUrl(uri,
+                            mode: LaunchMode.externalApplication);
+                      }
+                    },
+                    title: Text(
+                      article.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                    subtitle: Text(
+                      '${article.source} • ${article.publishedAt}',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    trailing: const Icon(Icons.open_in_new_rounded, size: 16),
+                  ),
+                ),
+              );
+            }),
+          ],
         ],
       ),
     );

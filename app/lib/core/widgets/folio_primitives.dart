@@ -3,6 +3,51 @@ import '../../data/models/folio_models.dart';
 import '../theme/folio_theme.dart';
 import '../utils/formatters.dart';
 
+class AssetLogoResolver {
+  static const Map<String, String> _companyDomains = {
+    'BBCA': 'bca.co.id',
+    'BBRI': 'bri.co.id',
+    'BMRI': 'bankmandiri.co.id',
+    'BBNI': 'bni.co.id',
+    'BRIS': 'bankbsi.co.id',
+    'TLKM': 'telkom.co.id',
+    'ASII': 'astra.co.id',
+    'GOTO': 'gotocompany.com',
+    'ADRO': 'adaro.com',
+    'ICBP': 'indofoodcbp.com',
+    'ANTM': 'antam.com',
+    'ANTM-AU': 'logammulia.com',
+    'PTBA': 'ptba.co.id',
+    'AMMN': 'amman.co.id',
+    'UNVR': 'unilever.co.id',
+    'KLBF': 'kalbe.co.id',
+    'BSDE': 'sinarmasland.com',
+    'JSMR': 'jasamarga.com',
+    'NVDA': 'nvidia.com',
+    'AAPL': 'apple.com',
+    'MSFT': 'microsoft.com',
+    'TSLA': 'tesla.com',
+    'META': 'meta.com',
+    'GOOGL': 'google.com',
+    'AMZN': 'amazon.com',
+  };
+
+  static String? logoUrlFor(String ticker, AssetCategory category) {
+    final clean = ticker.trim().toUpperCase();
+    if (category == AssetCategory.kripto) {
+      return 'https://assets.coincap.io/assets/icons/${clean.toLowerCase()}@2x.png';
+    }
+    final domain = _companyDomains[clean];
+    if (domain != null) {
+      return 'https://www.google.com/s2/favicons?domain=$domain&sz=128';
+    }
+    if (category == AssetCategory.sahamUs) {
+      return 'https://financialmodelingprep.com/image-stock/$clean.png';
+    }
+    return null;
+  }
+}
+
 class AssetAvatar extends StatelessWidget {
   const AssetAvatar({
     super.key,
@@ -36,6 +81,19 @@ class AssetAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = ticker.length > 4 ? ticker.substring(0, 4) : ticker;
     final color = _bgColor();
+    final logoUrl = AssetLogoResolver.logoUrlFor(ticker, category);
+
+    Widget fallback() => Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w800,
+              fontSize: 11,
+            ),
+          ),
+        );
+
     return Container(
       width: size,
       height: size,
@@ -43,15 +101,17 @@ class AssetAvatar extends StatelessWidget {
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
       ),
-      alignment: Alignment.center,
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.w800,
-          fontSize: 11,
-        ),
-      ),
+      clipBehavior: Clip.antiAlias,
+      child: logoUrl == null
+          ? fallback()
+          : Padding(
+              padding: const EdgeInsets.all(5),
+              child: Image.network(
+                logoUrl,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => fallback(),
+              ),
+            ),
     );
   }
 }
