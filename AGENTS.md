@@ -18,3 +18,4 @@ Gunakan skill berikut sesuai fase pengembangan:
 - `folio-alert-sl-tp-engine`: Evaluator rule Trigger, Stop-Loss, Take-Profit, Trailing Stop, Quiet Hours, dan hybrid local + anonymous FCM push.
 - `folio-lightweight-ui-charts`: Implementasi UI dari `design-prototype/` ke Flutter widget + `CustomPainter` sparkline/chart 60fps.
 - `folio-testing-and-apk-optimization`: Unit test kalkulasi P&L, edge-case alert, dan optimasi ukuran APK & RAM.
+- `folio-android-debug`: Debugging runtime Android (ADB multi-device, SQLite multi-isolate WorkManager contention, dan rendering emulator).

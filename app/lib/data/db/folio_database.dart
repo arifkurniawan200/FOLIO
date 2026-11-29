@@ -12,19 +12,25 @@ class FolioDatabase {
   Future<Database>? _dbFuture;
 
   Future<Database> get database {
-    if (_db != null) return Future.value(_db!);
+    if (_db != null && _db!.isOpen) return Future.value(_db!);
     return _dbFuture ??= _openDb();
   }
 
   Future<Database> _openDb() async {
-    final dbPath = await getDatabasesPath();
-    final fullPath = p.join(dbPath, 'folio_local.db');
-    _db = await openDatabase(
-      fullPath,
-      version: 1,
-      onCreate: _onCreate,
-    );
-    return _db!;
+    try {
+      final dbPath = await getDatabasesPath();
+      final fullPath = p.join(dbPath, 'folio_local.db');
+      _db = await openDatabase(
+        fullPath,
+        version: 1,
+        onCreate: _onCreate,
+      );
+      return _db!;
+    } catch (e) {
+      _dbFuture = null;
+      _db = null;
+      rethrow;
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {

@@ -11,48 +11,52 @@ const String folioBackgroundTaskName = 'folio_periodic_price_alert_check';
 void folioBackgroundCallbackDispatcher() {
   Workmanager().executeTask((task, inputData) async {
     if (task == folioBackgroundTaskName) {
-      final db = FolioDatabase.instance;
-      final assets = await db.getAssets();
-      final rules = await db.getAlertRules();
-      final activeRules = rules.where((r) => r.active).toList();
-      if (activeRules.isEmpty) return true;
+      try {
+        final db = FolioDatabase.instance;
+        final assets = await db.getAssets();
+        final rules = await db.getAlertRules();
+        final activeRules = rules.where((r) => r.active).toList();
+        if (activeRules.isEmpty) return true;
 
-      final market = MarketDataService();
-      final equities = assets
-          .where((a) =>
-              a.category == AssetCategory.sahamIdx ||
-              a.category == AssetCategory.sahamUs)
-          .toList();
-      final quotes = await market.fetchEquityQuotes(equities);
-      final quoteMap = {for (final q in quotes) q.ticker: q};
+        final market = MarketDataService();
+        final equities = assets
+            .where((a) =>
+                a.category == AssetCategory.sahamIdx ||
+                a.category == AssetCategory.sahamUs)
+            .toList();
+        final quotes = await market.fetchEquityQuotes(equities);
+        final quoteMap = {for (final q in quotes) q.ticker: q};
 
-      await NotificationService.instance.init();
-      for (final rule in activeRules) {
-        final q = quoteMap[rule.ticker.toUpperCase()];
-        if (q == null) continue;
-        final eval = AlertEvaluator.evaluate(
-          rule: rule,
-          currentPrice: q.currentPrice,
-          prevClosePrice: q.prevClosePrice,
-        );
-        await db.upsertAlertRule(eval.updatedRule);
-        if (eval.shouldNotify && eval.notificationTitle != null) {
-          await NotificationService.instance.showAlertNotification(
-            id: rule.id.hashCode,
-            title: eval.notificationTitle!,
-            body: eval.notificationBody ?? '',
+        await NotificationService.instance.init();
+        for (final rule in activeRules) {
+          final q = quoteMap[rule.ticker.toUpperCase()];
+          if (q == null) continue;
+          final eval = AlertEvaluator.evaluate(
+            rule: rule,
+            currentPrice: q.currentPrice,
+            prevClosePrice: q.prevClosePrice,
           );
-          await db.insertNotification(ActivityNotification(
-            id: 'notif-${DateTime.now().millisecondsSinceEpoch}',
-            title: eval.notificationTitle!,
-            body: eval.notificationBody ?? '',
-            type: 'alert',
-            isRead: false,
-            createdAt: DateTime.now(),
-          ));
+          await db.upsertAlertRule(eval.updatedRule);
+          if (eval.shouldNotify && eval.notificationTitle != null) {
+            await NotificationService.instance.showAlertNotification(
+              id: rule.id.hashCode,
+              title: eval.notificationTitle!,
+              body: eval.notificationBody ?? '',
+            );
+            await db.insertNotification(ActivityNotification(
+              id: 'notif-${DateTime.now().millisecondsSinceEpoch}',
+              title: eval.notificationTitle!,
+              body: eval.notificationBody ?? '',
+              type: 'alert',
+              isRead: false,
+              createdAt: DateTime.now(),
+            ));
+          }
         }
+        market.dispose();
+      } catch (_) {
+        // Prevent background isolate crash on startup contention
       }
-      market.dispose();
     }
     return true;
   });
@@ -85,6 +89,8 @@ class NotificationService {
         folioBackgroundTaskName,
         folioBackgroundTaskName,
         frequency: const Duration(minutes: 15),
+        initialDelay: const Duration(minutes: 15),
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
         constraints: Constraints(networkType: NetworkType.connected),
       );
     } catch (_) {
