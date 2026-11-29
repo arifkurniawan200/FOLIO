@@ -12,6 +12,7 @@ import '../../data/services/pnl_calculator.dart';
 import '../../services/alerts/alert_evaluator.dart';
 import '../../services/market/market_data_service.dart';
 import '../../services/news/investment_news_service.dart';
+import '../share/share_return_sheet.dart';
 import '../state/folio_state.dart';
 
 class AssetDetailScreen extends ConsumerStatefulWidget {
@@ -119,6 +120,32 @@ class _AssetDetailScreenState extends ConsumerState<AssetDetailScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text('${asset.ticker} • ${asset.name}'),
+        actions: [
+          IconButton(
+            tooltip: 'Bagikan Return',
+            icon: const Icon(Icons.share_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ShareReturnSheet(
+                  title: '${asset.ticker} • ${asset.name}',
+                  returnPct: asset.unrealizedPlPct,
+                  returnValueFormatted: FolioFormatters.formatMoney(
+                    asset.unrealizedPl,
+                    asset.currency,
+                    compact: true,
+                  ),
+                  totalValueFormatted: FolioFormatters.formatMoney(
+                    asset.marketValue,
+                    asset.currency,
+                    compact: true,
+                  ),
+                  timeframe: _timeframe,
+                  chartValues: chartValues,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),

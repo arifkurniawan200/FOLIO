@@ -8,6 +8,7 @@ import '../../data/models/folio_models.dart';
 import '../../data/services/pnl_calculator.dart';
 import '../analytics/dividend_calendar_screen.dart';
 import '../asset_detail/asset_detail_screen.dart';
+import '../share/share_return_sheet.dart';
 import '../state/folio_state.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -174,19 +175,57 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                     ),
-                    InkWell(
-                      onTap: notifier.toggleHideBalance,
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: Icon(
-                          state.hideBalance
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
-                          size: 18,
-                          color: FolioColors.lightSubtext,
+                    Row(
+                      children: [
+                        InkWell(
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => ShareReturnSheet(
+                                title: 'Total Portofolio FOLIO',
+                                returnPct: periodPct,
+                                returnValueFormatted:
+                                    FolioFormatters.formatMoney(
+                                  summary.unrealizedPl,
+                                  state.currency,
+                                  compact: true,
+                                ),
+                                totalValueFormatted:
+                                    FolioFormatters.formatMoney(
+                                  summary.totalValue,
+                                  state.currency,
+                                  compact: true,
+                                ),
+                                timeframe: _timeframe,
+                                chartValues: chartSeries,
+                              ),
+                            ),
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                          child: const Padding(
+                            padding: EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.share_rounded,
+                              size: 18,
+                              color: FolioColors.primary,
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 6),
+                        InkWell(
+                          onTap: notifier.toggleHideBalance,
+                          borderRadius: BorderRadius.circular(8),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(
+                              state.hideBalance
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              size: 18,
+                              color: FolioColors.lightSubtext,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
