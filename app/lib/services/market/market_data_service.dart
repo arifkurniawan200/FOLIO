@@ -128,12 +128,11 @@ class MarketDataService {
     return null;
   }
 
-  /// Fetch harga saham IDX/US secara batched via Yahoo Finance chart/quote endpoint.
+  /// Fetch harga saham IDX/US secara paralel agar update real-time lebih cepat.
   Future<List<PriceQuote>> fetchEquityQuotes(List<Asset> equityAssets) async {
     if (equityAssets.isEmpty) return [];
-    final results = <PriceQuote>[];
 
-    for (final asset in equityAssets) {
+    final futures = equityAssets.map((asset) async {
       final yahooSymbol = asset.category == AssetCategory.sahamIdx
           ? '${asset.ticker.toUpperCase()}.JK'
           : asset.ticker.toUpperCase();
@@ -141,23 +140,23 @@ class MarketDataService {
         final uri = Uri.parse(
           'https://query1.finance.yahoo.com/v8/finance/chart/$yahooSymbol?interval=1d&range=2d',
         );
-        final res = await _http.get(uri).timeout(const Duration(seconds: 6));
-        if (res.statusCode != 200) continue;
+        final res = await _http.get(uri).timeout(const Duration(seconds: 5));
+        if (res.statusCode != 200) return null;
         final body = jsonDecode(res.body) as Map<String, dynamic>;
         final chart = body['chart'] as Map<String, dynamic>?;
         final resultList = chart?['result'] as List<dynamic>?;
-        if (resultList == null || resultList.isEmpty) continue;
+        if (resultList == null || resultList.isEmpty) return null;
         final meta = (resultList.first as Map<String, dynamic>)['meta']
             as Map<String, dynamic>?;
-        if (meta == null) continue;
+        if (meta == null) return null;
 
         final price = (meta['regularMarketPrice'] as num?)?.toDouble();
         final prevClose = (meta['chartPreviousClose'] as num?)?.toDouble() ??
             (meta['previousClose'] as num?)?.toDouble() ??
             price;
-        if (price == null) continue;
+        if (price == null) return null;
 
-        results.add(PriceQuote(
+        return PriceQuote(
           ticker: asset.ticker.toUpperCase(),
           currentPrice: price,
           prevClosePrice: prevClose ?? price,
@@ -166,12 +165,14 @@ class MarketDataService {
               : CurrencyCode.usd,
           status: MarketHoursHelper.statusForCategory(asset.category),
           lastUpdated: DateTime.now(),
-        ));
+        );
       } catch (_) {
-        // Fallback to cached price
+        return null;
       }
-    }
-    return results;
+    });
+
+    final settled = await Future.wait(futures);
+    return settled.whereType<PriceQuote>().toList();
   }
 
   /// Fetch histori harga asli sesuai timeframe ('1H', '1M', '3B', '1T', 'YTD', 'Semua').

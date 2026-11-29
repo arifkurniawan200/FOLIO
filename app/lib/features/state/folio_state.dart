@@ -196,7 +196,7 @@ class FolioNotifier extends StateNotifier<FolioAppState> {
     refreshMarketPrices();
     _pollTimer?.cancel();
     _pollTimer = Timer.periodic(
-      Duration(seconds: state.liteMode ? 60 : 20),
+      Duration(seconds: state.liteMode ? 60 : 8),
       (_) => refreshMarketPrices(),
     );
   }
