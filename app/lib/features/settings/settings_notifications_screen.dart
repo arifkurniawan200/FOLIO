@@ -9,6 +9,7 @@ import '../../core/theme/folio_theme.dart';
 import '../../core/utils/formatters.dart';
 import '../../core/widgets/folio_charts.dart';
 import '../../data/services/app_lock_service.dart';
+import '../analytics/dividend_calendar_screen.dart';
 import '../state/folio_state.dart';
 
 class AnalyticsScreen extends ConsumerWidget {
@@ -107,6 +108,26 @@ class AnalyticsScreen extends ConsumerWidget {
                     ],
                   ),
                 ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.calendar_month_rounded,
+                  color: FolioColors.positive),
+              title: const Text(
+                'Kalender Dividen & Kupon SBN',
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              ),
+              subtitle: const Text(
+                'Lihat estimasi passive income tahunan & jadwal pembagian',
+                style: TextStyle(fontSize: 11.5),
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                    builder: (_) => const DividendCalendarScreen()),
               ),
             ),
           ),

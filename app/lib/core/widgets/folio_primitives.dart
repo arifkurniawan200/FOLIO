@@ -79,17 +79,26 @@ class AssetAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = ticker.length > 4 ? ticker.substring(0, 4) : ticker;
+    final label = ticker.length > 5 ? ticker.substring(0, 5) : ticker;
     final color = _bgColor();
     final logoUrl = AssetLogoResolver.logoUrlFor(ticker, category);
 
     Widget fallback() => Center(
-          child: Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontWeight: FontWeight.w800,
-              fontSize: 11,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(
+                  color: color,
+                  fontWeight: FontWeight.w800,
+                  fontSize: size * 0.27,
+                  letterSpacing: -0.3,
+                ),
+              ),
             ),
           ),
         );
@@ -104,13 +113,10 @@ class AssetAvatar extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: logoUrl == null
           ? fallback()
-          : Padding(
-              padding: const EdgeInsets.all(5),
-              child: Image.network(
-                logoUrl,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => fallback(),
-              ),
+          : Image.network(
+              logoUrl,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => fallback(),
             ),
     );
   }

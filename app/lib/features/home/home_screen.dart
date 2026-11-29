@@ -6,6 +6,7 @@ import '../../core/widgets/folio_charts.dart';
 import '../../core/widgets/folio_primitives.dart';
 import '../../data/models/folio_models.dart';
 import '../../data/services/pnl_calculator.dart';
+import '../analytics/dividend_calendar_screen.dart';
 import '../asset_detail/asset_detail_screen.dart';
 import '../state/folio_state.dart';
 
@@ -116,6 +117,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                     ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const DividendCalendarScreen(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.calendar_month_outlined),
                   ),
                   IconButton(
                     onPressed: widget.onOpenAnalytics,
