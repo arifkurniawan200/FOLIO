@@ -174,6 +174,81 @@ class MarketDataService {
     return results;
   }
 
+  /// Fetch histori harga asli sesuai timeframe ('1H', '1M', '3B', '1T', 'YTD', 'Semua').
+  Future<List<double>> fetchHistoricalSeries(
+    String symbol, {
+    required String timeframe,
+    bool isCrypto = false,
+  }) async {
+    try {
+      if (isCrypto) {
+        final (interval, limit) = switch (timeframe) {
+          '1H' => ('15m', 24),
+          '1M' => ('1d', 30),
+          '3B' => ('1d', 90),
+          '1T' => ('1w', 52),
+          'YTD' => ('1w', 48),
+          _ => ('1M', 36),
+        };
+        final clean = symbol.toUpperCase().replaceAll('USDT', '');
+        final uri = Uri.parse(
+          'https://api.binance.com/api/v3/klines?symbol=${clean}USDT&interval=$interval&limit=$limit',
+        );
+        final res = await _http.get(uri).timeout(const Duration(seconds: 6));
+        if (res.statusCode == 200) {
+          final list = jsonDecode(res.body) as List<dynamic>;
+          return list
+              .map((row) => double.tryParse((row as List)[4].toString()) ?? 0)
+              .where((v) => v > 0)
+              .toList();
+        }
+      } else {
+        final (range, interval) = switch (timeframe) {
+          '1H' => ('1d', '15m'),
+          '1M' => ('1mo', '1d'),
+          '3B' => ('3mo', '1d'),
+          '1T' => ('1y', '1wk'),
+          'YTD' => ('ytd', '1wk'),
+          _ => ('5y', '1mo'),
+        };
+        final uri = Uri.parse(
+          'https://query1.finance.yahoo.com/v8/finance/chart/$symbol?interval=$interval&range=$range',
+        );
+        final res = await _http.get(uri).timeout(const Duration(seconds: 6));
+        if (res.statusCode == 200) {
+          final body = jsonDecode(res.body) as Map<String, dynamic>;
+          final result =
+              (body['chart'] as Map<String, dynamic>?)?['result'] as List?;
+          if (result != null && result.isNotEmpty) {
+            final indicators = (result.first as Map)['indicators'] as Map?;
+            final quote = (indicators?['quote'] as List?)?.first as Map?;
+            final closes = quote?['close'] as List?;
+            if (closes != null) {
+              return closes
+                  .whereType<num>()
+                  .map((n) => n.toDouble())
+                  .where((v) => v > 0)
+                  .toList();
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    return [];
+  }
+
+  /// Fetch benchmark IHSG (^JKSE) atau S&P 500 (^GSPC) yang dinormalisasi ke skala portofolio.
+  Future<List<double>> fetchNormalizedBenchmark(
+    String benchmarkSymbol, {
+    required String timeframe,
+    required double baseValue,
+  }) async {
+    final raw = await fetchHistoricalSeries(benchmarkSymbol, timeframe: timeframe);
+    if (raw.length < 2 || raw.first <= 0 || baseValue <= 0) return [];
+    final first = raw.first;
+    return raw.map((v) => baseValue * (v / first)).toList();
+  }
+
   void dispose() {
     disconnectCryptoStream();
     _quoteController.close();

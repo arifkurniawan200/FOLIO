@@ -154,6 +154,105 @@ class TickerLookupService {
       unit: 'lembar',
       defaultPlatform: 'Ajaib',
     ),
+    CatalogEntry(
+      ticker: 'BBNI',
+      name: 'Bank Negara Indonesia Tbk',
+      category: AssetCategory.sahamIdx,
+      sector: 'Perbankan',
+      currency: CurrencyCode.idr,
+      defaultPrice: 4920,
+      prevClosePrice: 4860,
+      unit: 'lembar',
+      defaultPlatform: 'Stockbit',
+    ),
+    CatalogEntry(
+      ticker: 'BRIS',
+      name: 'Bank Syariah Indonesia Tbk',
+      category: AssetCategory.sahamIdx,
+      sector: 'Perbankan',
+      currency: CurrencyCode.idr,
+      defaultPrice: 2890,
+      prevClosePrice: 2820,
+      unit: 'lembar',
+      defaultPlatform: 'Ajaib',
+    ),
+    CatalogEntry(
+      ticker: 'ANTM',
+      name: 'Aneka Tambang Tbk',
+      category: AssetCategory.sahamIdx,
+      sector: 'Pertambangan',
+      currency: CurrencyCode.idr,
+      defaultPrice: 1510,
+      prevClosePrice: 1485,
+      unit: 'lembar',
+      defaultPlatform: 'Stockbit',
+    ),
+    CatalogEntry(
+      ticker: 'PTBA',
+      name: 'Bukit Asam Tbk',
+      category: AssetCategory.sahamIdx,
+      sector: 'Energi',
+      currency: CurrencyCode.idr,
+      defaultPrice: 2740,
+      prevClosePrice: 2710,
+      unit: 'lembar',
+      defaultPlatform: 'IPOT',
+    ),
+    CatalogEntry(
+      ticker: 'AMMN',
+      name: 'Amman Mineral Internasional Tbk',
+      category: AssetCategory.sahamIdx,
+      sector: 'Pertambangan',
+      currency: CurrencyCode.idr,
+      defaultPrice: 9125,
+      prevClosePrice: 8950,
+      unit: 'lembar',
+      defaultPlatform: 'Stockbit',
+    ),
+    CatalogEntry(
+      ticker: 'UNVR',
+      name: 'Unilever Indonesia Tbk',
+      category: AssetCategory.sahamIdx,
+      sector: 'Konsumer',
+      currency: CurrencyCode.idr,
+      defaultPrice: 1850,
+      prevClosePrice: 1875,
+      unit: 'lembar',
+      defaultPlatform: 'Ajaib',
+    ),
+    CatalogEntry(
+      ticker: 'KLBF',
+      name: 'Kalbe Farma Tbk',
+      category: AssetCategory.sahamIdx,
+      sector: 'Kesehatan',
+      currency: CurrencyCode.idr,
+      defaultPrice: 1490,
+      prevClosePrice: 1475,
+      unit: 'lembar',
+      defaultPlatform: 'IPOT',
+    ),
+    CatalogEntry(
+      ticker: 'BSDE',
+      name: 'Bumi Serpong Damai Tbk',
+      category: AssetCategory.sahamIdx,
+      sector: 'Properti',
+      currency: CurrencyCode.idr,
+      defaultPrice: 1020,
+      prevClosePrice: 1005,
+      unit: 'lembar',
+      defaultPlatform: 'Stockbit',
+    ),
+    CatalogEntry(
+      ticker: 'JSMR',
+      name: 'Jasa Marga Tbk',
+      category: AssetCategory.sahamIdx,
+      sector: 'Infrastruktur',
+      currency: CurrencyCode.idr,
+      defaultPrice: 4650,
+      prevClosePrice: 4600,
+      unit: 'lembar',
+      defaultPlatform: 'IPOT',
+    ),
 
     // Saham US
     CatalogEntry(
@@ -375,5 +474,75 @@ class TickerLookupService {
     }
 
     return null;
+  }
+
+  /// Pencarian ticker live ke seluruh pasar (IDX .JK, US, Kripto) via Yahoo Finance Search API.
+  Future<List<CatalogEntry>> searchLiveTickers(String query) async {
+    final q = query.trim();
+    if (q.isEmpty) return [];
+    try {
+      final uri = Uri.parse(
+        'https://query1.finance.yahoo.com/v1/finance/search?q=${Uri.encodeQueryComponent(q)}&quotesCount=15&newsCount=0',
+      );
+      final res = await _http.get(uri).timeout(const Duration(seconds: 5));
+      if (res.statusCode != 200) return [];
+      final json = jsonDecode(res.body) as Map<String, dynamic>;
+      final quotes = json['quotes'] as List<dynamic>? ?? [];
+      final results = <CatalogEntry>[];
+
+      for (final item in quotes) {
+        final m = item as Map<String, dynamic>;
+        final rawSym = (m['symbol'] as String? ?? '').toUpperCase();
+        if (rawSym.isEmpty) continue;
+        final quoteType = (m['quoteType'] as String? ?? '').toUpperCase();
+        if (quoteType != 'EQUITY' &&
+            quoteType != 'CRYPTOCURRENCY' &&
+            quoteType != 'ETF') {
+          continue;
+        }
+
+        final isIdx = rawSym.endsWith('.JK');
+        final isCrypto = quoteType == 'CRYPTOCURRENCY';
+        final cleanTicker = isIdx
+            ? rawSym.replaceAll('.JK', '')
+            : (isCrypto ? rawSym.split('-').first : rawSym);
+        final name = (m['shortname'] as String?) ??
+            (m['longname'] as String?) ??
+            cleanTicker;
+        final sector = (m['sector'] as String?) ??
+            (isIdx
+                ? 'Saham IDX'
+                : isCrypto
+                    ? 'Kripto'
+                    : 'US Equity');
+
+        results.add(CatalogEntry(
+          ticker: cleanTicker,
+          name: name,
+          category: isIdx
+              ? AssetCategory.sahamIdx
+              : isCrypto
+                  ? AssetCategory.kripto
+                  : AssetCategory.sahamUs,
+          sector: sector,
+          currency: isIdx ? CurrencyCode.idr : CurrencyCode.usd,
+          defaultPrice: 0,
+          prevClosePrice: 0,
+          unit: isIdx
+              ? 'lembar'
+              : isCrypto
+                  ? cleanTicker
+                  : 'shares',
+          defaultPlatform: isIdx
+              ? 'Stockbit'
+              : isCrypto
+                  ? 'Binance'
+                  : 'Pluang',
+        ));
+      }
+      return results;
+    } catch (_) {
+      return [];
+    }
   }
 }

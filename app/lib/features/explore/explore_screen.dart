@@ -19,15 +19,40 @@ class ExploreScreen extends ConsumerStatefulWidget {
 }
 
 class _ExploreScreenState extends ConsumerState<ExploreScreen> {
+  final _searchCtrl = TextEditingController();
   AssetCategory? _selectedCategory;
   String _selectedSector = 'Semua';
   List<InvestmentNewsItem> _news = InvestmentNewsService.fallbackNews;
   bool _loadingNews = true;
+  bool _searching = false;
+  List<CatalogEntry> _liveSearchResults = [];
 
   @override
   void initState() {
     super.initState();
     _loadNews();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _runLiveSearch(String query) async {
+    final q = query.trim();
+    if (q.length < 2) {
+      setState(() => _liveSearchResults = []);
+      return;
+    }
+    setState(() => _searching = true);
+    final res = await TickerLookupService().searchLiveTickers(q);
+    if (mounted) {
+      setState(() {
+        _liveSearchResults = res;
+        _searching = false;
+      });
+    }
   }
 
   Future<void> _loadNews() async {
@@ -52,15 +77,27 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
     final state = ref.watch(folioProvider);
     final isId = state.l10n.isId;
 
-    final filteredCatalog = TickerLookupService.catalog.where((item) {
+    final query = _searchCtrl.text.trim().toLowerCase();
+    final localFiltered = TickerLookupService.catalog.where((item) {
       if (_selectedCategory != null && item.category != _selectedCategory) {
         return false;
       }
       if (_selectedSector != 'Semua' && item.sector != _selectedSector) {
         return false;
       }
+      if (query.isNotEmpty &&
+          !item.ticker.toLowerCase().contains(query) &&
+          !item.name.toLowerCase().contains(query)) {
+        return false;
+      }
       return true;
     }).toList();
+
+    final seenTickers = localFiltered.map((e) => e.ticker).toSet();
+    final filteredCatalog = [
+      ...localFiltered,
+      ..._liveSearchResults.where((e) => !seenTickers.contains(e.ticker)),
+    ];
 
     final sectors = <String>{
       'Semua',
@@ -82,11 +119,50 @@ class _ExploreScreenState extends ConsumerState<ExploreScreen> {
           const SizedBox(height: 4),
           Text(
             isId
-                ? 'Jelajahi aset berdasarkan kategori, sektor, dan berita terkini'
-                : 'Browse assets by category, sector, and latest market news',
+                ? 'Cari saham IDX/US/Kripto secara live atau jelajahi per sektor'
+                : 'Search IDX/US/Crypto live or browse by sector',
             style: Theme.of(context).textTheme.bodySmall,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
+
+          // Live Search Bar
+          TextField(
+            controller: _searchCtrl,
+            onSubmitted: _runLiveSearch,
+            onChanged: (v) {
+              setState(() {});
+              if (v.trim().length >= 2) _runLiveSearch(v);
+            },
+            decoration: InputDecoration(
+              hintText: isId
+                  ? 'Cari ticker/nama (mis. BREN, PANI, META, SOL)...'
+                  : 'Search ticker/name (e.g. BREN, META, SOL)...',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _searching
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : _searchCtrl.text.isNotEmpty
+                      ? IconButton(
+                          icon: const Icon(Icons.clear_rounded),
+                          onPressed: () {
+                            _searchCtrl.clear();
+                            setState(() => _liveSearchResults = []);
+                          },
+                        )
+                      : null,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              isDense: true,
+            ),
+          ),
+          const SizedBox(height: 12),
 
           // Category Filter
           SizedBox(
