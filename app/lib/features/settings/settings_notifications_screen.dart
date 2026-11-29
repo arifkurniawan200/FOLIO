@@ -350,6 +350,31 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 20),
+        Center(
+          child: Column(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.asset(
+                  'assets/images/folio_logo.png',
+                  width: 40,
+                  height: 40,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'FOLIO v1.2 • All Your Assets. Real-Time. Zero Login.',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Crafted by QubaLabs',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
